@@ -1923,6 +1923,8 @@ int bfio_test_file_range_io_handle_write_buffer(
 	libbfio_file_range_io_handle_t *file_range_io_handle        = NULL;
 	libbfio_handle_t *handle                                    = NULL;
 	libcerror_error_t *error                                    = NULL;
+	off64_t offset                                              = 0;
+	ssize_t read_count                                          = 0;
 	ssize_t write_count                                         = 0;
 	int result                                                  = 0;
 	int with_temporary_file                                     = 0;
@@ -2091,7 +2093,7 @@ int bfio_test_file_range_io_handle_write_buffer(
 
 		result = libbfio_file_range_io_handle_open(
 		          file_range_io_handle,
-		          LIBBFIO_OPEN_WRITE,
+		          LIBBFIO_OPEN_READ_WRITE,
 		          &error );
 
 		BFIO_TEST_ASSERT_EQUAL_INT(
@@ -2115,6 +2117,115 @@ int bfio_test_file_range_io_handle_write_buffer(
 		 "write_count",
 		 write_count,
 		 (ssize_t) 32 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		/* Test write across and at the end of the range
+		 */
+		offset = libbfio_file_range_io_handle_seek_offset(
+		          file_range_io_handle,
+		          -16,
+		          SEEK_END,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT64(
+		 "offset",
+		 (int64_t) offset,
+		 (int64_t) 4096 - 512 - 16 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		write_count = libbfio_file_range_io_handle_write_buffer(
+		               file_range_io_handle,
+		               buffer,
+		               32,
+		               &error );
+
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "write_count",
+		 write_count,
+		 (ssize_t) 16 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		write_count = libbfio_file_range_io_handle_write_buffer(
+		               file_range_io_handle,
+		               buffer,
+		               32,
+		               &error );
+
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "write_count",
+		 write_count,
+		 (ssize_t) 0 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		/* Test read across and at the end of the range
+		 */
+		offset = libbfio_file_range_io_handle_seek_offset(
+		          file_range_io_handle,
+		          -16,
+		          SEEK_END,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT64(
+		 "offset",
+		 (int64_t) offset,
+		 (int64_t) 4096 - 512 - 16 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		read_count = libbfio_file_range_io_handle_read_buffer(
+		              file_range_io_handle,
+		              buffer,
+		              32,
+		              &error );
+
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) 16 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		read_count = libbfio_file_range_io_handle_read_buffer(
+		              file_range_io_handle,
+		              buffer,
+		              32,
+		              &error );
+
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) 0 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		offset = libbfio_file_range_io_handle_seek_offset(
+		          file_range_io_handle,
+		          0,
+		          SEEK_SET,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT64(
+		 "offset",
+		 (int64_t) offset,
+		 (int64_t) 0 );
 
 		BFIO_TEST_ASSERT_IS_NULL(
 		 "error",
