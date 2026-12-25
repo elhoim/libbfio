@@ -3248,6 +3248,399 @@ on_error:
 	return( 0 );
 }
 
+/* Retrieves the number of open handles in the pool
+ * Returns the number of open handles if successful or -1 on error
+ */
+int bfio_test_pool_count_open_handles(
+     libbfio_pool_t *pool,
+     int number_of_handles,
+     libcerror_error_t **error )
+{
+	libbfio_handle_t *handle   = NULL;
+	int entry_index            = 0;
+	int number_of_open_handles = 0;
+	int result                 = 0;
+
+	for( entry_index = 0;
+	     entry_index < number_of_handles;
+	     entry_index++ )
+	{
+		if( libbfio_pool_get_handle(
+		     pool,
+		     entry_index,
+		     &handle,
+		     error ) != 1 )
+		{
+			return( -1 );
+		}
+		result = libbfio_handle_is_open(
+		          handle,
+		          error );
+
+		if( result == -1 )
+		{
+			return( -1 );
+		}
+		number_of_open_handles += result;
+	}
+	return( number_of_open_handles );
+}
+
+/* Tests reading from a pool with a limited number of open handles
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_read_with_limited_number_of_open_handles(
+     const system_character_t *source )
+{
+	uint8_t buffer[ 16 ];
+
+	libbfio_handle_t *handle  = NULL;
+	libbfio_pool_t *test_pool = NULL;
+	libcerror_error_t *error  = NULL;
+	size_t source_length      = 0;
+	ssize_t read_count        = 0;
+	int entry_index           = 0;
+	int expected_result       = 0;
+	int read_index            = 0;
+	int result                = 0;
+
+	/* Initialize test
+	 */
+	source_length = system_string_length(
+	                 source );
+
+	result = libbfio_pool_initialize(
+	          &test_pool,
+	          0,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	for( read_index = 0;
+	     read_index < 4;
+	     read_index++ )
+	{
+		result = libbfio_file_initialize(
+		          &handle,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+		result = libbfio_file_set_name_wide(
+		          handle,
+		          source,
+		          source_length,
+		          &error );
+#else
+		result = libbfio_file_set_name(
+		          handle,
+		          source,
+		          source_length,
+		          &error );
+#endif
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libbfio_pool_append_handle(
+		          test_pool,
+		          &entry_index,
+		          handle,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		handle = NULL;
+	}
+	/* Test that the least recently used handle is closed
+	 * Note that the pool keeps one handle less open than the maximum
+	 */
+	for( read_index = 0;
+	     read_index < 12;
+	     read_index++ )
+	{
+		read_count = libbfio_pool_read_buffer_at_offset(
+		              test_pool,
+		              read_index % 4,
+		              buffer,
+		              16,
+		              0,
+		              &error );
+
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) 16 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		if( read_index == 0 )
+		{
+			expected_result = 1;
+		}
+		else
+		{
+			expected_result = 2;
+		}
+		result = bfio_test_pool_count_open_handles(
+		          test_pool,
+		          4,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 expected_result );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+	}
+	/* Test that closing a handle makes room for another open handle
+	 */
+	result = libbfio_pool_close(
+	          test_pool,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	read_count = libbfio_pool_read_buffer_at_offset(
+	              test_pool,
+	              0,
+	              buffer,
+	              16,
+	              0,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = bfio_test_pool_count_open_handles(
+	          test_pool,
+	          4,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 2 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test reading from the current entry after its handle was closed to make
+	 * room for a handle that was already open
+	 */
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          test_pool,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = bfio_test_pool_count_open_handles(
+	          test_pool,
+	          4,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_initialize(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	result = libbfio_file_set_name_wide(
+	          handle,
+	          source,
+	          source_length,
+	          &error );
+#else
+	result = libbfio_file_set_name(
+	          handle,
+	          source,
+	          source_length,
+	          &error );
+#endif
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_append_handle(
+	          test_pool,
+	          &entry_index,
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	handle = NULL;
+
+	read_count = libbfio_pool_read_buffer_at_offset(
+	              test_pool,
+	              0,
+	              buffer,
+	              16,
+	              0,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Clean up
+	 */
+	result = libbfio_pool_close_all(
+	          test_pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &test_pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( test_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &test_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libbfio_pool_append_handle function
  * Returns 1 if successful or 0 if not
  */
@@ -8607,6 +9000,11 @@ int main(
 		 "libbfio_pool_set_maximum_number_of_open_handles",
 		 bfio_test_pool_set_maximum_number_of_open_handles,
 		 pool,
+		 source );
+
+		BFIO_TEST_RUN_WITH_ARGS(
+		 "libbfio_pool_read_buffer_at_offset with a limited number of open handles",
+		 bfio_test_pool_read_with_limited_number_of_open_handles,
 		 source );
 
 #if defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT )
