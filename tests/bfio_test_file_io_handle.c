@@ -42,6 +42,16 @@
 
 #include "../libbfio/libbfio_file_io_handle.h"
 
+#if defined( HAVE_LOCAL_LIBCFILE ) && !defined( WINAPI )
+#include <limits.h>
+
+#if defined( HAVE_UNISTD_H )
+#include <unistd.h>
+#endif
+
+#include "../libcfile/libcfile_file.h"
+#endif
+
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T != 2 && SIZEOF_WCHAR_T != 4
 #error Unsupported size of wchar_t
 #endif
@@ -2975,6 +2985,709 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+/* Tests the libbfio_file_io_handle_set_name_wide function with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_file_io_handle_set_name_wide_errors(
+     void )
+{
+	libbfio_file_io_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error                 = NULL;
+	libcfile_file_t *file                    = NULL;
+	int result                               = 0;
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T == 4
+	wchar_t invalid_name[ 2 ]                = { (wchar_t) 0xd800, 0 };
+	int codepage                             = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libbfio_file_io_handle_initialize(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name_wide(
+	          file_io_handle,
+	          L"test",
+	          4,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_file_io_handle_set_name_wide with the file missing in the file IO handle
+	 */
+	file = file_io_handle->file;
+
+	file_io_handle->file = NULL;
+
+	result = libbfio_file_io_handle_set_name_wide(
+	          file_io_handle,
+	          L"other",
+	          5,
+	          &error );
+
+	file_io_handle->file = file;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T == 4
+
+	/* Test libbfio_file_io_handle_set_name_wide with a name that contains an unpaired surrogate
+	 */
+	result = libbfio_get_codepage(
+	          &codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_set_codepage(
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name_wide(
+	          file_io_handle,
+	          invalid_name,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "file_io_handle->name",
+	 file_io_handle->name );
+
+	result = libbfio_set_codepage(
+	          codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T == 4 */
+
+	/* Clean up
+	 */
+	result = libbfio_file_io_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_file_io_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+/* Tests the libbfio_file_io_handle functions with errors of the underlying file
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_file_io_handle_missing_file(
+     void )
+{
+	libbfio_file_io_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error                 = NULL;
+	libcfile_file_t *file                    = NULL;
+	int result                               = 0;
+
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	int codepage                             = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libbfio_file_io_handle_initialize(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          "test",
+	          4,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error cases with the file missing in the file IO handle
+	 */
+	file = file_io_handle->file;
+
+	file_io_handle->file = NULL;
+
+	result = libbfio_file_io_handle_is_open(
+	          file_io_handle,
+	          &error );
+
+	file_io_handle->file = file;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	file_io_handle->file = NULL;
+
+	result = libbfio_file_io_handle_close(
+	          file_io_handle,
+	          &error );
+
+	file_io_handle->file = file;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	/* Test libbfio_file_io_handle_set_name with a name that is not valid UTF-8
+	 */
+	result = libbfio_get_codepage(
+	          &codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_set_codepage(
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          "\xff\xfe",
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_set_codepage(
+	          codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
+	/* Clean up
+	 */
+	result = libbfio_file_io_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_file_io_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if !defined( WINAPI ) && !defined( __CYGWIN__ )
+
+/* Tests the libbfio_file_io_handle_exists function with a file system error
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_file_io_handle_exists_error(
+     const system_character_t *source )
+{
+	char narrow_source[ 256 ];
+	char name[ 262 ];
+
+	libbfio_file_io_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error                 = NULL;
+	size_t source_length                     = 0;
+	int result                               = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_get_narrow_source(
+	          source,
+	          narrow_source,
+	          256,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	source_length = narrow_string_length(
+	                 narrow_source );
+
+	if( memory_copy(
+	     name,
+	     narrow_source,
+	     source_length ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     &( name[ source_length ] ),
+	     "/test",
+	     6 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libbfio_file_io_handle_initialize(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          narrow_source,
+	          source_length,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_file_io_handle_set_name on an open file
+	 */
+	result = libbfio_file_io_handle_open(
+	          file_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          "other",
+	          5,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_file_io_handle_close(
+	          file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          name,
+	          source_length + 5,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_file_io_handle_exists with a name that uses a file as directory
+	 */
+	result = libbfio_file_io_handle_exists(
+	          file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libbfio_file_io_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_file_io_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* !defined( WINAPI ) && !defined( __CYGWIN__ ) */
+
+#if defined( HAVE_LOCAL_LIBCFILE ) && !defined( WINAPI )
+
+/* Tests the libbfio_file_io_handle_close and libbfio_file_io_handle_free functions with close failing
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_file_io_handle_close_failure(
+     const system_character_t *source )
+{
+	char narrow_source[ 256 ];
+
+	libbfio_file_io_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error                 = NULL;
+	size_t source_length                     = 0;
+	int descriptor                           = -1;
+	int result                               = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_get_narrow_source(
+	          source,
+	          narrow_source,
+	          256,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	source_length = narrow_string_length(
+	                 narrow_source );
+
+	result = libbfio_file_io_handle_initialize(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_set_name(
+	          file_io_handle,
+	          narrow_source,
+	          source_length,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_file_io_handle_open(
+	          file_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_file_io_handle_close with close failing
+	 */
+	descriptor = ( (libcfile_internal_file_t *) file_io_handle->file )->descriptor;
+
+	( (libcfile_internal_file_t *) file_io_handle->file )->descriptor = INT_MAX;
+
+	result = libbfio_file_io_handle_close(
+	          file_io_handle,
+	          &error );
+
+	( (libcfile_internal_file_t *) file_io_handle->file )->descriptor = descriptor;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test libbfio_file_io_handle_free with close failing
+	 */
+	( (libcfile_internal_file_t *) file_io_handle->file )->descriptor = INT_MAX;
+
+	result = libbfio_file_io_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "file_io_handle",
+	 file_io_handle );
+
+	/* Clean up
+	 */
+	if( close(
+	     descriptor ) != 0 )
+	{
+		goto on_error;
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_file_io_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_LOCAL_LIBCFILE ) && !defined( WINAPI ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 
 /* The main program
@@ -3056,11 +3769,19 @@ int main(
 	 "libbfio_file_io_handle_set_name",
 	 bfio_test_file_io_handle_set_name );
 
+	BFIO_TEST_RUN(
+	 "libbfio_file_io_handle_close",
+	 bfio_test_file_io_handle_missing_file );
+
 #if defined( HAVE_WIDE_CHARACTER_TYPE )
 
 	BFIO_TEST_RUN(
 	 "libbfio_file_io_handle_set_name_wide",
 	 bfio_test_file_io_handle_set_name_wide );
+
+	BFIO_TEST_RUN(
+	 "libbfio_file_io_handle_set_name_wide",
+	 bfio_test_file_io_handle_set_name_wide_errors );
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
@@ -3071,6 +3792,24 @@ int main(
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	if( source != NULL )
 	{
+#if !defined( WINAPI ) && !defined( __CYGWIN__ )
+
+		BFIO_TEST_RUN_WITH_ARGS(
+		 "libbfio_file_io_handle_exists",
+		 bfio_test_file_io_handle_exists_error,
+		 source );
+
+#endif /* !defined( WINAPI ) && !defined( __CYGWIN__ ) */
+
+#if defined( HAVE_LOCAL_LIBCFILE ) && !defined( WINAPI )
+
+		BFIO_TEST_RUN_WITH_ARGS(
+		 "libbfio_file_io_handle_free",
+		 bfio_test_file_io_handle_close_failure,
+		 source );
+
+#endif /* defined( HAVE_LOCAL_LIBCFILE ) && !defined( WINAPI ) */
+
 		BFIO_TEST_RUN_WITH_ARGS(
 		 "libbfio_file_io_handle_open",
 		 bfio_test_file_io_handle_open,

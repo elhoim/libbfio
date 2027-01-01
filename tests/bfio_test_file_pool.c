@@ -58,6 +58,10 @@ int bfio_test_file_pool_open(
 	libcerror_error_t *error = NULL;
 	int result               = 0;
 
+#if defined( HAVE_BFIO_TEST_MEMORY )
+	int test_number          = 0;
+#endif
+
 	/* Initialize test
 	 */
 	result = bfio_test_get_narrow_source(
@@ -93,6 +97,81 @@ int bfio_test_file_pool_open(
 	BFIO_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_file_pool_open with malloc failing
+	 * Note that the entry remains unset when the function fails
+	 */
+	for( test_number = 0;
+	     test_number < 40;
+	     test_number++ )
+	{
+		bfio_test_malloc_attempts_before_fail = test_number;
+
+		result = libbfio_file_pool_open(
+		          pool,
+		          0,
+		          narrow_source,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		if( bfio_test_malloc_attempts_before_fail != -1 )
+		{
+			bfio_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_initialize(
+	          &pool,
+	          1,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
 
 	/* Test regular cases
 	 */
@@ -292,7 +371,7 @@ int bfio_test_file_pool_append_handles_for_names(
 	int result                = 0;
 
 #if defined( HAVE_BFIO_TEST_MEMORY )
-	int number_of_malloc_fail_tests = 10;
+	int number_of_malloc_fail_tests = 40;
 	int number_of_memset_fail_tests = 2;
 	int test_number                 = 0;
 #endif
@@ -567,6 +646,41 @@ int bfio_test_file_pool_append_handles_for_names(
 			 &error );
 		}
 	}
+	/* Test libbfio_file_pool_append_handles_for_names with realloc failing
+	 * The handles array is reallocated after a number of appended handles
+	 */
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		bfio_test_realloc_attempts_before_fail = 0;
+
+		result = libbfio_file_pool_append_handles_for_names(
+		          pool,
+		          names,
+		          2,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		if( bfio_test_realloc_attempts_before_fail != -1 )
+		{
+			bfio_test_realloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			BFIO_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
 #endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
 
 	/* Clean up
@@ -632,6 +746,10 @@ int bfio_test_file_pool_open_wide(
 	libcerror_error_t *error = NULL;
 	int result               = 0;
 
+#if defined( HAVE_BFIO_TEST_MEMORY )
+	int test_number          = 0;
+#endif
+
 	/* Initialize test
 	 */
 	result = bfio_test_get_wide_source(
@@ -667,6 +785,81 @@ int bfio_test_file_pool_open_wide(
 	BFIO_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_file_pool_open_wide with malloc failing
+	 * Note that the entry remains unset when the function fails
+	 */
+	for( test_number = 0;
+	     test_number < 40;
+	     test_number++ )
+	{
+		bfio_test_malloc_attempts_before_fail = test_number;
+
+		result = libbfio_file_pool_open_wide(
+		          pool,
+		          0,
+		          wide_source,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		if( bfio_test_malloc_attempts_before_fail != -1 )
+		{
+			bfio_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_initialize(
+	          &pool,
+	          1,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
 
 	/* Test regular cases
 	 */
@@ -866,7 +1059,7 @@ int bfio_test_file_pool_append_handles_for_names_wide(
 	int result                = 0;
 
 #if defined( HAVE_BFIO_TEST_MEMORY )
-	int number_of_malloc_fail_tests = 10;
+	int number_of_malloc_fail_tests = 40;
 	int number_of_memset_fail_tests = 2;
 	int test_number                 = 0;
 #endif
@@ -1125,6 +1318,41 @@ int bfio_test_file_pool_append_handles_for_names_wide(
 		if( bfio_test_memset_attempts_before_fail != -1 )
 		{
 			bfio_test_memset_attempts_before_fail = -1;
+		}
+		else
+		{
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			BFIO_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Test libbfio_file_pool_append_handles_for_names_wide with realloc failing
+	 * The handles array is reallocated after a number of appended handles
+	 */
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		bfio_test_realloc_attempts_before_fail = 0;
+
+		result = libbfio_file_pool_append_handles_for_names_wide(
+		          pool,
+		          names,
+		          2,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		if( bfio_test_realloc_attempts_before_fail != -1 )
+		{
+			bfio_test_realloc_attempts_before_fail = -1;
 		}
 		else
 		{

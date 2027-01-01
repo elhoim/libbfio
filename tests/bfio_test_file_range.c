@@ -60,7 +60,7 @@ int bfio_test_file_range_initialize(
 	int result                      = 0;
 
 #if defined( HAVE_BFIO_TEST_MEMORY )
-	int number_of_malloc_fail_tests = 2;
+	int number_of_malloc_fail_tests = 8;
 	int number_of_memset_fail_tests = 1;
 	int test_number                 = 0;
 #endif
