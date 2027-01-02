@@ -153,6 +153,7 @@ bfio_test_handle_SOURCES = \
 	bfio_test_getopt.c bfio_test_getopt.h \
 	bfio_test_handle.c \
 	bfio_test_libbfio.h \
+	bfio_test_libcdata.h \
 	bfio_test_libcerror.h \
 	bfio_test_libclocale.h \
 	bfio_test_libcnotify.h \
@@ -244,6 +245,7 @@ bfio_test_system_string_SOURCES = \
 	bfio_test_libbfio.h \
 	bfio_test_libcerror.h \
 	bfio_test_macros.h \
+	bfio_test_memory.c bfio_test_memory.h \
 	bfio_test_system_string.c \
 	bfio_test_unused.h
 

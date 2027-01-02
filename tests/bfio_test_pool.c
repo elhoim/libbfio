@@ -8417,6 +8417,3898 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT )
+
+/* Creates a pool with 3 handles of test IO handles
+ * The handles and IO handles are owned by the pool
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_pool_open_io_handles(
+     libbfio_pool_t **pool,
+     libbfio_handle_t **handle,
+     bfio_test_io_handle_t **io_handle,
+     int maximum_number_of_open_handles,
+     int number_of_open_handles,
+     libcerror_error_t **error )
+{
+	int entry       = 0;
+	int entry_index = 0;
+
+	if( libbfio_pool_initialize(
+	     pool,
+	     0,
+	     maximum_number_of_open_handles,
+	     error ) != 1 )
+	{
+		return( -1 );
+	}
+	for( entry_index = 0;
+	     entry_index < 3;
+	     entry_index++ )
+	{
+		handle[ entry_index ] = NULL;
+
+		if( bfio_test_io_handle_create_handle(
+		     &( handle[ entry_index ] ),
+		     &( io_handle[ entry_index ] ),
+		     LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+		     error ) != 1 )
+		{
+			goto on_error;
+		}
+		if( libbfio_pool_append_handle(
+		     *pool,
+		     &entry,
+		     handle[ entry_index ],
+		     LIBBFIO_OPEN_READ,
+		     error ) != 1 )
+		{
+			libbfio_handle_free(
+			 &( handle[ entry_index ] ),
+			 NULL );
+
+			goto on_error;
+		}
+		if( entry_index < number_of_open_handles )
+		{
+			if( libbfio_pool_open(
+			     *pool,
+			     entry,
+			     LIBBFIO_OPEN_READ,
+			     error ) != 1 )
+			{
+				goto on_error;
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	libbfio_pool_free(
+	 pool,
+	 NULL );
+
+	return( -1 );
+}
+
+/* Tests the libbfio_pool_free function with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_free_errors(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	int result                            = 0;
+
+	/* Test libbfio_pool_free with the free function of an IO handle failing
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	io_handle[ 1 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_FREE;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test libbfio_pool_free with a damaged last used list
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->number_of_elements = 1;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_internal_pool_open_handle function with failing IO handles
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_internal_pool_open_handle_with_io_handles(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	int access_flags                      = 0;
+	int result                            = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          2,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	/* Test error cases
+	 */
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_internal_pool_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_SEEK_OFFSET;
+
+	result = libbfio_internal_pool_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_internal_pool_open_handle with malloc failing
+	 */
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_malloc_attempts_before_fail = 0;
+
+	result = libbfio_internal_pool_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	if( bfio_test_malloc_attempts_before_fail != -1 )
+	{
+		bfio_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	/* Test libbfio_pool_open with the is open function of the IO handle failing
+	 */
+	io_handle[ 2 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_pool_open(
+	          pool,
+	          2,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 2 ]->fail_flags = 0;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test that the least recently used handle is closed when the maximum number of open handles is reached
+	 * and that its truncate flag is removed
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          1,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_open(
+	          pool,
+	          0,
+	          LIBBFIO_OPEN_READ_WRITE_TRUNCATE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          1,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 0 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 1 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_get_access_flags(
+	          handle[ 0 ],
+	          &access_flags,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "access_flags",
+	 access_flags,
+	 LIBBFIO_OPEN_READ_WRITE );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the error cases of the libbfio_internal_pool_append_handle_to_last_used_list function
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_internal_pool_append_handle_to_last_used_list_errors(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	libcdata_list_t *last_used_list       = NULL;
+	int result                            = 0;
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+	libcdata_list_element_t *element = NULL;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          1,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_internal_pool_append_handle_to_last_used_list without a last used list
+	 */
+	last_used_list = ( (libbfio_internal_pool_t *) pool )->last_used_list;
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = NULL;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = last_used_list;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with the close function of the least recently used handle failing
+	 */
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test without a last used list when the number of open handles is unlimited
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	last_used_list = ( (libbfio_internal_pool_t *) pool )->last_used_list;
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = NULL;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = last_used_list;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_internal_pool_append_handle_to_last_used_list with malloc failing
+	 */
+	bfio_test_malloc_attempts_before_fail = 0;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          &error );
+
+	if( bfio_test_malloc_attempts_before_fail != -1 )
+	{
+		bfio_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test with a damaged last used list, of which the last element cannot be removed
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          1,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = NULL;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test with a damaged last used list, to which an element cannot be prepended
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = NULL;
+
+	result = libbfio_internal_pool_append_handle_to_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_internal_pool_move_handle_to_front_of_last_used_list
+ * and libbfio_internal_pool_remove_handle_from_last_used_list functions with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_internal_pool_last_used_list_errors(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	libcdata_list_t *last_used_list       = NULL;
+	int result                            = 0;
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+	libcdata_list_element_t *element = NULL;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          4,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          0,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          1,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_internal_pool_move_handle_to_front_of_last_used_list with errors
+	 */
+	last_used_list = ( (libbfio_internal_pool_t *) pool )->last_used_list;
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = NULL;
+
+	result = libbfio_internal_pool_move_handle_to_front_of_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = last_used_list;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Handle 0 was opened first and is moved from the end to the front of the list
+	 */
+	result = libbfio_internal_pool_move_handle_to_front_of_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "first_element",
+	 (int) ( ( (libcdata_internal_list_element_t *) element )->value == (intptr_t *) handle[ 0 ] ),
+	 1 );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	/* Handle 2 was never opened and therefore has no last used list element
+	 */
+	result = libbfio_internal_pool_move_handle_to_front_of_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 2 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test with a damaged last used list, of which elements cannot be removed
+	 */
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = NULL;
+
+	result = libbfio_internal_pool_move_handle_to_front_of_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = NULL;
+
+	result = libbfio_internal_pool_remove_handle_from_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 0 ],
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with a damaged last used list, of which the number of elements is too small,
+	 * hence an element can be removed but not be prepended again
+	 */
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->number_of_elements = 1;
+
+	result = libbfio_internal_pool_move_handle_to_front_of_last_used_list(
+	          (libbfio_internal_pool_t *) pool,
+	          handle[ 1 ],
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->number_of_elements = 1;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool_last_used_list_element",
+	 ( (libbfio_internal_handle_t *) handle[ 1 ] )->pool_last_used_list_element );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the error cases of the libbfio_pool_append_handle function
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_append_handle_errors(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ]  = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]          = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                   = NULL;
+	libcerror_error_t *error               = NULL;
+	bfio_test_io_handle_t *extra_io_handle = NULL;
+	libbfio_handle_t *extra_handle         = NULL;
+	libcdata_array_t *handles_array        = NULL;
+	int entry                              = 0;
+	int result                             = 0;
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+	int entry_index = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = bfio_test_io_handle_create_handle(
+	          &extra_handle,
+	          &extra_io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libbfio_pool_append_handle with a missing handles array
+	 */
+	handles_array = ( (libbfio_internal_pool_t *) pool )->handles_array;
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = NULL;
+
+	result = libbfio_pool_append_handle(
+	          pool,
+	          &entry,
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = handles_array;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	/* Test libbfio_pool_append_handle with pthread_rwlock_wrlock failing in libcthreads_read_write_lock_grab_for_write
+	 * The first write lock is grabbed to set the access flags of the handle
+	 */
+	bfio_test_pthread_rwlock_wrlock_attempts_before_fail = 1;
+
+	result = libbfio_pool_append_handle(
+	          pool,
+	          &entry,
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_wrlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+	result = libbfio_handle_free(
+	          &extra_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_pool_append_handle with realloc failing
+	 * The handles array is reallocated after a number of appended handles
+	 */
+	result = libbfio_pool_initialize(
+	          &pool,
+	          0,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	for( entry_index = 0;
+	     entry_index < 20;
+	     entry_index++ )
+	{
+		result = bfio_test_io_handle_create_handle(
+		          &extra_handle,
+		          &extra_io_handle,
+		          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		bfio_test_realloc_attempts_before_fail = 0;
+
+		result = libbfio_pool_append_handle(
+		          pool,
+		          &entry,
+		          extra_handle,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		if( bfio_test_realloc_attempts_before_fail == -1 )
+		{
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			BFIO_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libbfio_handle_free(
+			          &extra_handle,
+			          &error );
+
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			BFIO_TEST_ASSERT_IS_NULL(
+			 "error",
+			 error );
+		}
+		bfio_test_realloc_attempts_before_fail = -1;
+		extra_handle                           = NULL;
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extra_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &extra_handle,
+		 NULL );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_pool_set_handle and libbfio_pool_remove_handle functions with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_set_and_remove_handle_errors(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	bfio_test_io_handle_t *io_handle[ 3 ]  = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]          = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                   = NULL;
+	libcerror_error_t *error               = NULL;
+	bfio_test_io_handle_t *extra_io_handle = NULL;
+	libbfio_handle_t *extra_handle         = NULL;
+	libbfio_handle_t *removed_handle       = NULL;
+	ssize_t read_count                     = 0;
+	int number_of_handles                  = 0;
+	int result                             = 0;
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+	libcdata_list_element_t *element = NULL;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          2,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          0,
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_free(
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = bfio_test_io_handle_create_handle(
+	          &extra_handle,
+	          &extra_io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_open(
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_pool_set_handle of an open handle with malloc failing
+	 */
+	bfio_test_malloc_attempts_before_fail = 0;
+
+	result = libbfio_pool_set_handle(
+	          pool,
+	          0,
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	if( bfio_test_malloc_attempts_before_fail != -1 )
+	{
+		bfio_test_malloc_attempts_before_fail = -1;
+
+		if( result == 1 )
+		{
+			libbfio_pool_remove_handle(
+			 pool,
+			 0,
+			 &removed_handle,
+			 NULL );
+
+			removed_handle = NULL;
+		}
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	result = libbfio_pool_get_number_of_handles(
+	          pool,
+	          &number_of_handles,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "number_of_handles",
+	 number_of_handles,
+	 3 );
+
+	/* Test libbfio_pool_set_handle on the current entry
+	 */
+	( (libbfio_internal_pool_t *) pool )->current_entry = 0;
+
+	result = libbfio_pool_set_handle(
+	          pool,
+	          0,
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	extra_handle = NULL;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "current_entry",
+	 ( (libbfio_internal_pool_t *) pool )->current_entry,
+	 -1 );
+
+	/* Test libbfio_pool_remove_handle on the current entry
+	 */
+	read_count = libbfio_pool_read_buffer(
+	              pool,
+	              1,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          1,
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "current_entry",
+	 ( (libbfio_internal_pool_t *) pool )->current_entry,
+	 -1 );
+
+	result = libbfio_handle_free(
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	/* Test libbfio_pool_set_handle with pthread_rwlock_wrlock failing in libcthreads_read_write_lock_grab_for_write
+	 * The first write lock is grabbed to set the access flags of the handle
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          0,
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_free(
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = bfio_test_io_handle_create_handle(
+	          &extra_handle,
+	          &extra_io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	bfio_test_pthread_rwlock_wrlock_attempts_before_fail = 1;
+
+	result = libbfio_pool_set_handle(
+	          pool,
+	          0,
+	          extra_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_wrlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	if( result != 1 )
+	{
+		result = libbfio_handle_free(
+		          &extra_handle,
+		          &error );
+
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		BFIO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	extra_handle = NULL;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test libbfio_pool_remove_handle with a damaged last used list
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_open(
+	          pool,
+	          0,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          1,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = NULL;
+
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          0,
+	          &removed_handle,
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "removed_handle",
+	 removed_handle );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extra_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &extra_handle,
+		 NULL );
+	}
+	if( removed_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &removed_handle,
+		 NULL );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_pool_set_maximum_number_of_open_handles function with test IO handles
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_set_maximum_number_of_open_handles_with_io_handles(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	libbfio_handle_t *removed_handle      = NULL;
+	libcdata_array_t *handles_array       = NULL;
+	libcdata_list_t *last_used_list       = NULL;
+	int access_flags                      = 0;
+	int result                            = 0;
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+	libcdata_list_element_t *element      = NULL;
+	libcdata_list_element_t *list_element = NULL;
+	intptr_t **entries                    = NULL;
+	intptr_t *value                       = NULL;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	/* Test regular cases, limiting the number of open handles closes the least recently used handles
+	 * and removes their truncate flag
+	 */
+	result = libbfio_pool_open(
+	          pool,
+	          0,
+	          LIBBFIO_OPEN_READ_WRITE_TRUNCATE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          1,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_open(
+	          pool,
+	          2,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 0 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 1 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 2 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_get_access_flags(
+	          handle[ 0 ],
+	          &access_flags,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "access_flags",
+	 access_flags,
+	 LIBBFIO_OPEN_READ_WRITE );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test switching to a limited number of open handles with an empty entry
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          1,
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_free(
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 2 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test switching to a limited number of open handles with errors
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	handles_array = ( (libbfio_internal_pool_t *) pool )->handles_array;
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = handles_array;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	last_used_list = ( (libbfio_internal_pool_t *) pool )->last_used_list;
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = last_used_list;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test reducing the maximum number of open handles with the close function failing
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test reducing the maximum number of open handles with an empty last used list
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	( (libbfio_internal_pool_t *) pool )->number_of_open_handles = 3;
+
+	last_used_list = ( (libbfio_internal_pool_t *) pool )->last_used_list;
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->last_used_list = last_used_list;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test with a damaged handles array
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	entries = ( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries;
+
+	( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries = entries;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test with a damaged last used list, of which elements cannot be removed
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          2,
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->last_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          1,
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with a last used list element without a value
+	 */
+	list_element = ( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element;
+
+	value = ( (libcdata_internal_list_element_t *) list_element )->value;
+
+	( (libcdata_internal_list_element_t *) list_element )->value = NULL;
+
+	result = libbfio_pool_set_maximum_number_of_open_handles(
+	          pool,
+	          1,
+	          &error );
+
+	( (libcdata_internal_list_element_t *) list_element )->value = value;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( removed_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &removed_handle,
+		 NULL );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_internal_pool_close and libbfio_pool_close_all functions with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_close_with_io_handles(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ]           = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]                   = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                            = NULL;
+	libcerror_error_t *error                        = NULL;
+	libbfio_handle_t *removed_handle                = NULL;
+	libcdata_array_t *handles_array                 = NULL;
+	libcdata_list_element_t *list_element_reference = NULL;
+	int result                                      = 0;
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+	libcdata_list_element_t *element      = NULL;
+	libcdata_list_element_t *list_element = NULL;
+	intptr_t **entries                    = NULL;
+	intptr_t *value                       = NULL;
+#endif
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_internal_pool_close on an open handle without a last used list element
+	 */
+	list_element_reference = ( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element;
+
+	( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element = NULL;
+
+	result = libbfio_internal_pool_close(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &error );
+
+	( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element = list_element_reference;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test libbfio_internal_pool_close with the close function of the IO handle failing
+	 */
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_internal_pool_close(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_close_all with errors
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	handles_array = ( (libbfio_internal_pool_t *) pool )->handles_array;
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = NULL;
+
+	result = libbfio_pool_close_all(
+	          pool,
+	          &error );
+
+	( (libbfio_internal_pool_t *) pool )->handles_array = handles_array;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 1 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_pool_close_all(
+	          pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 1 ]->fail_flags = 0;
+
+	io_handle[ 1 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_pool_close_all(
+	          pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 1 ]->fail_flags = 0;
+
+	/* Test libbfio_pool_close_all with an empty entry
+	 */
+	result = libbfio_pool_remove_handle(
+	          pool,
+	          1,
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_free(
+	          &removed_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_close_all(
+	          pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle[ 2 ],
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test with a damaged handles array
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	entries = ( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries;
+
+	( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries = NULL;
+
+	result = libbfio_pool_close_all(
+	          pool,
+	          &error );
+
+	( (libcdata_internal_array_t *) ( (libbfio_internal_pool_t *) pool )->handles_array )->entries = entries;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_internal_pool_close with a damaged last used list
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	element = ( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element;
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = NULL;
+
+	result = libbfio_internal_pool_close(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &error );
+
+	( (libcdata_internal_list_t *) ( (libbfio_internal_pool_t *) pool )->last_used_list )->first_element = element;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          2,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	list_element = ( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element;
+
+	value = ( (libcdata_internal_list_element_t *) list_element )->value;
+
+	( (libcdata_internal_list_element_t *) list_element )->value = NULL;
+
+	result = libbfio_internal_pool_close(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &error );
+
+	( (libcdata_internal_list_element_t *) list_element )->value = value;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( removed_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &removed_handle,
+		 NULL );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_internal_pool_get_open_handle function with errors
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_internal_pool_get_open_handle_with_io_handles(
+     void )
+{
+	bfio_test_io_handle_t *io_handle[ 3 ]           = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]                   = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                            = NULL;
+	libcerror_error_t *error                        = NULL;
+	libbfio_handle_t *open_handle                   = NULL;
+	libcdata_list_element_t *list_element_reference = NULL;
+	int result                                      = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          4,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	/* The current entry is reset so that the handle of the entry is retrieved
+	 */
+	( (libbfio_internal_pool_t *) pool )->current_entry = -1;
+
+	io_handle[ 0 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_internal_pool_get_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &open_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 0 ]->fail_flags = 0;
+
+	io_handle[ 1 ]->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_OPEN;
+
+	result = libbfio_internal_pool_get_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          1,
+	          &open_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle[ 1 ]->fail_flags = 0;
+
+	/* Test with an open handle without a last used list element
+	 */
+	list_element_reference = ( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element;
+
+	( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element = NULL;
+
+	result = libbfio_internal_pool_get_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          0,
+	          &open_handle,
+	          &error );
+
+	( (libbfio_internal_handle_t *) handle[ 0 ] )->pool_last_used_list_element = list_element_reference;
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	/* Test with pthread_rwlock_rdlock failing in libbfio_handle_get_access_flags
+	 */
+	bfio_test_pthread_rwlock_rdlock_attempts_before_fail = 1;
+
+	result = libbfio_internal_pool_get_open_handle(
+	          (libbfio_internal_pool_t *) pool,
+	          1,
+	          &open_handle,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+/* Tests the libbfio_pool functions with releasing the read/write lock failing
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_pool_release_lock_errors(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	bfio_test_io_handle_t *io_handle[ 3 ] = { NULL, NULL, NULL };
+	libbfio_handle_t *handle[ 3 ]         = { NULL, NULL, NULL };
+	libbfio_pool_t *pool                  = NULL;
+	libcerror_error_t *error              = NULL;
+	size64_t size                         = 0;
+	ssize_t read_count                    = 0;
+	ssize_t write_count                   = 0;
+	off64_t offset                        = 0;
+	int result                            = 0;
+
+	/* Test libbfio_pool_read_buffer with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	read_count = libbfio_pool_read_buffer(
+	              pool,
+	              0,
+	              buffer,
+	              16,
+	              &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_read_buffer_at_offset with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	read_count = libbfio_pool_read_buffer_at_offset(
+	              pool,
+	              0,
+	              buffer,
+	              16,
+	              0,
+	              &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_write_buffer with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	write_count = libbfio_pool_write_buffer(
+	               pool,
+	               0,
+	               buffer,
+	               16,
+	               &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "write_count",
+		 write_count,
+		 (ssize_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_write_buffer_at_offset with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	write_count = libbfio_pool_write_buffer_at_offset(
+	               pool,
+	               0,
+	               buffer,
+	               16,
+	               0,
+	               &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "write_count",
+		 write_count,
+		 (ssize_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_seek_offset with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	offset = libbfio_pool_seek_offset(
+	          pool,
+	          0,
+	          0,
+	          SEEK_SET,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT64(
+		 "offset",
+		 offset,
+		 (int64_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_get_offset with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	result = libbfio_pool_get_offset(
+	          pool,
+	          0,
+	          &offset,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	/* Test libbfio_pool_get_size with pthread_rwlock_unlock failing
+	 * in libcthreads_read_write_lock_release_for_write
+	 */
+	result = bfio_test_pool_open_io_handles(
+	          &pool,
+	          handle,
+	          io_handle,
+	          LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "pool",
+	 pool );
+
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 1;
+
+	result = libbfio_pool_get_size(
+	          pool,
+	          0,
+	          &size,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &pool,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "pool",
+	 pool );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( pool != NULL )
+	{
+		libbfio_pool_free(
+		 &pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+#endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -8487,6 +12379,54 @@ int main(
 	BFIO_TEST_RUN(
 	 "libbfio_pool_write_buffer_at_offset",
 	 bfio_test_pool_write_buffer_at_offset );
+
+#if defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT )
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_free",
+	 bfio_test_pool_free_errors );
+
+	BFIO_TEST_RUN(
+	 "libbfio_internal_pool_open_handle",
+	 bfio_test_internal_pool_open_handle_with_io_handles );
+
+	BFIO_TEST_RUN(
+	 "libbfio_internal_pool_append_handle_to_last_used_list",
+	 bfio_test_internal_pool_append_handle_to_last_used_list_errors );
+
+	BFIO_TEST_RUN(
+	 "libbfio_internal_pool_move_handle_to_front_of_last_used_list",
+	 bfio_test_internal_pool_last_used_list_errors );
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_append_handle",
+	 bfio_test_pool_append_handle_errors );
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_set_handle",
+	 bfio_test_pool_set_and_remove_handle_errors );
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_set_maximum_number_of_open_handles",
+	 bfio_test_pool_set_maximum_number_of_open_handles_with_io_handles );
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_close_all",
+	 bfio_test_pool_close_with_io_handles );
+
+	BFIO_TEST_RUN(
+	 "libbfio_internal_pool_get_open_handle",
+	 bfio_test_internal_pool_get_open_handle_with_io_handles );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	BFIO_TEST_RUN(
+	 "libbfio_pool_read_buffer",
+	 bfio_test_pool_release_lock_errors );
+
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+#endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	if( source != NULL )

@@ -119,6 +119,7 @@ int bfio_test_set_codepage(
      void )
 {
 	libcerror_error_t *error = NULL;
+	int codepage             = 0;
 	int result               = 0;
 
 	result = libbfio_set_codepage(
@@ -133,6 +134,68 @@ int bfio_test_set_codepage(
 	BFIO_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	result = libbfio_set_codepage(
+	          LIBBFIO_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_get_codepage(
+	          &codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "codepage",
+	 codepage,
+	 LIBBFIO_CODEPAGE_WINDOWS_1252 );
+
+	result = libbfio_set_codepage(
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_get_codepage(
+	          &codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "codepage",
+	 codepage,
+	 0 );
 
 	/* Test error cases
 	 */
@@ -181,6 +244,14 @@ int main(
 	BFIO_TEST_RUN(
 	 "libbfio_get_version",
 	 bfio_test_get_version );
+
+	BFIO_TEST_RUN(
+	 "libbfio_get_codepage",
+	 bfio_test_get_codepage );
+
+	BFIO_TEST_RUN(
+	 "libbfio_set_codepage",
+	 bfio_test_set_codepage );
 
 	return( EXIT_SUCCESS );
 

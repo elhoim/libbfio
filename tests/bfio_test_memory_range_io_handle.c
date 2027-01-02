@@ -2469,6 +2469,209 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libbfio_memory_range_io_handle_open and libbfio_memory_range_io_handle_write_buffer functions at their limits
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_memory_range_io_handle_bounds(
+     void )
+{
+	uint8_t data[ 16 ];
+	uint8_t buffer[ 16 ];
+
+	libbfio_memory_range_io_handle_t *memory_range_io_handle = NULL;
+	libcerror_error_t *error                                 = NULL;
+	off64_t offset                                           = 0;
+	ssize_t write_count                                      = 0;
+	int result                                               = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     data,
+	     0,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_set(
+	     buffer,
+	     0x5a,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libbfio_memory_range_io_handle_initialize(
+	          &memory_range_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_memory_range_io_handle_set(
+	          memory_range_io_handle,
+	          data,
+	          16,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test open without read and write access
+	 */
+	result = libbfio_memory_range_io_handle_open(
+	          memory_range_io_handle,
+	          0,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_memory_range_io_handle_open(
+	          memory_range_io_handle,
+	          LIBBFIO_OPEN_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test write at the end of the memory range
+	 */
+	offset = libbfio_memory_range_io_handle_seek_offset(
+	          memory_range_io_handle,
+	          16,
+	          SEEK_SET,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	write_count = libbfio_memory_range_io_handle_write_buffer(
+	               memory_range_io_handle,
+	               buffer,
+	               16,
+	               &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "write_count",
+	 write_count,
+	 (ssize_t) 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	offset = libbfio_memory_range_io_handle_seek_offset(
+	          memory_range_io_handle,
+	          8,
+	          SEEK_SET,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 8 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	write_count = libbfio_memory_range_io_handle_write_buffer(
+	               memory_range_io_handle,
+	               buffer,
+	               16,
+	               &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "write_count",
+	 write_count,
+	 (ssize_t) 8 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "data[ 7 ]",
+	 data[ 7 ],
+	 0 );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "data[ 8 ]",
+	 data[ 8 ],
+	 0x5a );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "data[ 15 ]",
+	 data[ 15 ],
+	 0x5a );
+
+	/* Clean up
+	 */
+	result = libbfio_memory_range_io_handle_free(
+	          &memory_range_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( memory_range_io_handle != NULL )
+	{
+		libbfio_memory_range_io_handle_free(
+		 &memory_range_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 
 /* The main program
@@ -2514,6 +2717,10 @@ int main(
 	BFIO_TEST_RUN(
 	 "libbfio_memory_range_io_handle_write_buffer",
 	 bfio_test_memory_range_io_handle_write_buffer );
+
+	BFIO_TEST_RUN(
+	 "libbfio_memory_range_io_handle_open",
+	 bfio_test_memory_range_io_handle_bounds );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	BFIO_TEST_RUN(

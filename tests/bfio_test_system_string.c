@@ -31,6 +31,7 @@
 #include "bfio_test_libbfio.h"
 #include "bfio_test_libcerror.h"
 #include "bfio_test_macros.h"
+#include "bfio_test_memory.h"
 #include "bfio_test_unused.h"
 
 #include "../libbfio/libbfio_system_string.h"
@@ -279,7 +280,38 @@ int bfio_test_system_string_copy_to_narrow_string(
 	libcerror_error_free(
 	 &error );
 
-/* TODO test libbfio_system_string_copy_to_narrow_string with failing system_string_copy */
+#if defined( HAVE_BFIO_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	/* Test libbfio_system_string_copy_to_narrow_string with memcpy failing
+	 */
+	bfio_test_memcpy_attempts_before_fail = 0;
+
+	result = libbfio_system_string_copy_to_narrow_string(
+	          system_string,
+	          5,
+	          narrow_string,
+	          5,
+	          &error );
+
+	if( bfio_test_memcpy_attempts_before_fail != -1 )
+	{
+		bfio_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
 
 	return( 1 );
 
@@ -1057,6 +1089,177 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+#if defined( HAVE_WIDE_CHARACTER_TYPE ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+/* Tests the libbfio_system_string wide string functions with a Windows codepage
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_system_string_wide_string_codepage(
+     void )
+{
+	system_character_t system_string[ 3 ] = {
+		(system_character_t) 0x80, 'a', 0 };
+	wchar_t expected_wide_string[ 3 ] = {
+		(wchar_t) 0x20ac, 'a', 0 };
+	system_character_t narrow_result[ 3 ];
+	wchar_t wide_string[ 3 ];
+
+	libcerror_error_t *error  = NULL;
+	size_t system_string_size = 0;
+	size_t wide_string_size   = 0;
+	int codepage              = 0;
+	int result                = 0;
+
+	/* Initialize test
+	 */
+	result = libbfio_get_codepage(
+	          &codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_set_codepage(
+	          LIBBFIO_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases, byte 0x80 in Windows 1252 is the Euro sign U+20ac
+	 */
+	result = libbfio_system_string_size_to_wide_string(
+	          system_string,
+	          3,
+	          &wide_string_size,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_SIZE(
+	 "wide_string_size",
+	 wide_string_size,
+	 (size_t) 3 );
+
+	result = libbfio_system_string_copy_to_wide_string(
+	          system_string,
+	          3,
+	          wide_string,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          wide_string,
+	          expected_wide_string,
+	          sizeof( wchar_t ) * 3 );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libbfio_system_string_size_from_wide_string(
+	          expected_wide_string,
+	          3,
+	          &system_string_size,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_SIZE(
+	 "system_string_size",
+	 system_string_size,
+	 (size_t) 3 );
+
+	result = libbfio_system_string_copy_from_wide_string(
+	          narrow_result,
+	          3,
+	          expected_wide_string,
+	          3,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          narrow_result,
+	          system_string,
+	          sizeof( system_character_t ) * 3 );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Clean up
+	 */
+	result = libbfio_set_codepage(
+	          codepage,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 
 /* The main program
@@ -1111,6 +1314,14 @@ int main(
 	 bfio_test_system_string_copy_from_wide_string );
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	BFIO_TEST_RUN(
+	 "libbfio_system_string_copy_to_wide_string",
+	 bfio_test_system_string_wide_string_codepage );
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 

@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -36,9 +37,12 @@
 
 #include <errno.h>
 
+#include "bfio_test_functions.h"
+#include "bfio_test_libbfio.h"
 #include "bfio_test_libcerror.h"
 #include "bfio_test_libclocale.h"
 #include "bfio_test_libuna.h"
+#include "bfio_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -1079,3 +1083,267 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+/* Creates a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_initialize(
+     bfio_test_io_handle_t **io_handle,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	*io_handle = memory_allocate_structure(
+	              bfio_test_io_handle_t );
+
+	if( *io_handle == NULL )
+	{
+		return( -1 );
+	}
+	( *io_handle )->fail_flags = 0;
+	( *io_handle )->is_open    = 0;
+	( *io_handle )->offset     = 0;
+
+	return( 1 );
+}
+
+/* Frees a test IO handle
+ * The memory is freed also when the function is set to fail
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_free(
+     bfio_test_io_handle_t **io_handle,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	int result = 1;
+
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( *io_handle != NULL )
+	{
+		if( ( ( *io_handle )->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_FREE ) != 0 )
+		{
+			result = -1;
+		}
+		memory_free(
+		 *io_handle );
+
+		*io_handle = NULL;
+	}
+	return( result );
+}
+
+/* Clones a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_clone(
+     bfio_test_io_handle_t **destination_io_handle,
+     bfio_test_io_handle_t *source_io_handle,
+     libcerror_error_t **error )
+{
+	if( bfio_test_io_handle_initialize(
+	     destination_io_handle,
+	     error ) != 1 )
+	{
+		return( -1 );
+	}
+	( *destination_io_handle )->fail_flags = source_io_handle->fail_flags;
+
+	return( 1 );
+}
+
+/* Opens a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_open(
+     bfio_test_io_handle_t *io_handle,
+     int access_flags BFIO_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( access_flags )
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_OPEN ) != 0 )
+	{
+		return( -1 );
+	}
+	io_handle->is_open = 1;
+	io_handle->offset  = 0;
+
+	return( 1 );
+}
+
+/* Closes a test IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int bfio_test_io_handle_close(
+     bfio_test_io_handle_t *io_handle,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_CLOSE ) != 0 )
+	{
+		return( -1 );
+	}
+	io_handle->is_open = 0;
+
+	return( 0 );
+}
+
+/* Reads from a test IO handle, the buffer is not changed
+ * Returns the number of bytes read or -1 on error
+ */
+ssize_t bfio_test_io_handle_read(
+         bfio_test_io_handle_t *io_handle,
+         uint8_t *buffer BFIO_TEST_ATTRIBUTE_UNUSED,
+         size_t size,
+         libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( buffer )
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_READ ) != 0 )
+	{
+		return( -1 );
+	}
+	io_handle->offset += (off64_t) size;
+
+	return( (ssize_t) size );
+}
+
+/* Writes to a test IO handle, the data is discarded
+ * Returns the number of bytes written or -1 on error
+ */
+ssize_t bfio_test_io_handle_write(
+         bfio_test_io_handle_t *io_handle,
+         const uint8_t *buffer BFIO_TEST_ATTRIBUTE_UNUSED,
+         size_t size,
+         libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( buffer )
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_WRITE ) != 0 )
+	{
+		return( -1 );
+	}
+	io_handle->offset += (off64_t) size;
+
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in a test IO handle
+ * Returns the offset if successful or -1 on error
+ */
+off64_t bfio_test_io_handle_seek_offset(
+         bfio_test_io_handle_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_SEEK_OFFSET ) != 0 )
+	{
+		return( -1 );
+	}
+	if( whence == SEEK_CUR )
+	{
+		offset += io_handle->offset;
+	}
+	io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if a test IO handle exists
+ * Returns 1 if it exists or -1 on error
+ */
+int bfio_test_io_handle_exists(
+     bfio_test_io_handle_t *io_handle,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_EXISTS ) != 0 )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}
+
+/* Determines if a test IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+int bfio_test_io_handle_is_open(
+     bfio_test_io_handle_t *io_handle,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN ) != 0 )
+	{
+		return( -1 );
+	}
+	return( io_handle->is_open );
+}
+
+/* Retrieves the size of a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_get_size(
+     bfio_test_io_handle_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error BFIO_TEST_ATTRIBUTE_UNUSED )
+{
+	BFIO_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( io_handle->fail_flags & BFIO_TEST_IO_HANDLE_FAIL_GET_SIZE ) != 0 )
+	{
+		return( -1 );
+	}
+	*size = 64;
+
+	return( 1 );
+}
+
+/* Creates a handle for a new test IO handle
+ * The IO handle is owned by the handle if flags contains LIBBFIO_FLAG_IO_HANDLE_MANAGED
+ * Returns 1 if successful or -1 on error
+ */
+int bfio_test_io_handle_create_handle(
+     libbfio_handle_t **handle,
+     bfio_test_io_handle_t **io_handle,
+     uint8_t flags,
+     libcerror_error_t **error )
+{
+	if( bfio_test_io_handle_initialize(
+	     io_handle,
+	     error ) != 1 )
+	{
+		return( -1 );
+	}
+	if( libbfio_handle_initialize(
+	     handle,
+	     (intptr_t *) *io_handle,
+	     (int (*)(intptr_t **, libcerror_error_t **)) bfio_test_io_handle_free,
+	     (int (*)(intptr_t **, intptr_t *, libcerror_error_t **)) bfio_test_io_handle_clone,
+	     (int (*)(intptr_t *, int, libcerror_error_t **)) bfio_test_io_handle_open,
+	     (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_close,
+	     (ssize_t (*)(intptr_t *, uint8_t *, size_t, libcerror_error_t **)) bfio_test_io_handle_read,
+	     (ssize_t (*)(intptr_t *, const uint8_t *, size_t, libcerror_error_t **)) bfio_test_io_handle_write,
+	     (off64_t (*)(intptr_t *, off64_t, int, libcerror_error_t **)) bfio_test_io_handle_seek_offset,
+	     (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_exists,
+	     (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_is_open,
+	     (int (*)(intptr_t *, size64_t *, libcerror_error_t **)) bfio_test_io_handle_get_size,
+	     flags,
+	     error ) != 1 )
+	{
+		bfio_test_io_handle_free(
+		 io_handle,
+		 NULL );
+
+		return( -1 );
+	}
+	return( 1 );
+}

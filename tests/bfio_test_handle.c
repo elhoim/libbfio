@@ -33,6 +33,7 @@
 #include "bfio_test_functions.h"
 #include "bfio_test_getopt.h"
 #include "bfio_test_libbfio.h"
+#include "bfio_test_libcdata.h"
 #include "bfio_test_libcerror.h"
 #include "bfio_test_libclocale.h"
 #include "bfio_test_libuna.h"
@@ -5903,6 +5904,2226 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT )
+
+/* Tests the libbfio_handle_free function with a failing IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_free_with_failing_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle = NULL;
+	libbfio_handle_t *handle         = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+
+	/* Test libbfio_handle_free with the is open function failing
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_free with the close function failing
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_free with the free IO handle function failing
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_FREE;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_free of a managed IO handle without a free IO handle function
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	( (libbfio_internal_handle_t *) handle )->free_io_handle = NULL;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+#if defined( HAVE_LOCAL_LIBCDATA )
+
+	/* Test libbfio_handle_free with a damaged offsets read list
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_set_track_offsets_read(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	( (libcdata_internal_range_list_t *) ( (libbfio_internal_handle_t *) handle )->offsets_read )->number_of_elements = 1;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+#endif /* defined( HAVE_LOCAL_LIBCDATA ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_clone function with an IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_clone_with_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle     = NULL;
+	intptr_t *destination_io_handle      = NULL;
+	libbfio_handle_t *destination_handle = NULL;
+	libbfio_handle_t *handle             = NULL;
+	libcerror_error_t *error             = NULL;
+	off64_t offset                       = 0;
+	int result                           = 0;
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+	int test_number                      = 0;
+#endif
+
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	offset = libbfio_handle_seek_offset(
+	          handle,
+	          16,
+	          SEEK_SET,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases, the clone of an open handle is opened at the same offset
+	 */
+	result = libbfio_handle_clone(
+	          &destination_handle,
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	result = libbfio_handle_get_io_handle(
+	          destination_handle,
+	          &destination_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_NOT_EQUAL_INT(
+	 "destination_io_handle == io_handle",
+	 (int) ( destination_io_handle == (intptr_t *) io_handle ),
+	 1 );
+
+	result = libbfio_handle_is_open(
+	          destination_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_get_offset(
+	          destination_handle,
+	          &offset,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 16 );
+
+	result = libbfio_handle_free(
+	          &destination_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	/* Test error cases
+	 */
+	/* Test libbfio_handle_clone with the open function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_OPEN;
+
+	result = libbfio_handle_clone(
+	          &destination_handle,
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	/* Test libbfio_handle_clone with the seek offset function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_SEEK_OFFSET;
+
+	result = libbfio_handle_clone(
+	          &destination_handle,
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_clone without a clone IO handle function
+	 */
+	( (libbfio_internal_handle_t *) handle )->clone_io_handle = NULL;
+
+	result = libbfio_handle_clone(
+	          &destination_handle,
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	( (libbfio_internal_handle_t *) handle )->clone_io_handle = (int (*)(intptr_t **, intptr_t *, libcerror_error_t **)) bfio_test_io_handle_clone;
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		/* Test libbfio_handle_clone with malloc failing
+		 */
+		bfio_test_malloc_attempts_before_fail = test_number;
+
+		result = libbfio_handle_clone(
+		          &destination_handle,
+		          handle,
+		          &error );
+
+		if( bfio_test_malloc_attempts_before_fail != -1 )
+		{
+			bfio_test_malloc_attempts_before_fail = -1;
+
+			if( destination_handle != NULL )
+			{
+				libbfio_handle_free(
+				 &destination_handle,
+				 NULL );
+			}
+		}
+		else
+		{
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			BFIO_TEST_ASSERT_IS_NULL(
+			 "destination_handle",
+			 destination_handle );
+
+			BFIO_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+
+	/* Test libbfio_handle_clone with malloc failing and without a free IO handle function
+	 */
+	( (libbfio_internal_handle_t *) handle )->free_io_handle = NULL;
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		bfio_test_malloc_attempts_before_fail = test_number;
+
+		result = libbfio_handle_clone(
+		          &destination_handle,
+		          handle,
+		          &error );
+
+		if( bfio_test_malloc_attempts_before_fail != -1 )
+		{
+			bfio_test_malloc_attempts_before_fail = -1;
+
+			if( destination_handle != NULL )
+			{
+				libbfio_handle_free(
+				 &destination_handle,
+				 NULL );
+			}
+		}
+		else
+		{
+			BFIO_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			BFIO_TEST_ASSERT_IS_NULL(
+			 "destination_handle",
+			 destination_handle );
+
+			BFIO_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	( (libbfio_internal_handle_t *) handle )->free_io_handle = (int (*)(intptr_t **, libcerror_error_t **)) bfio_test_io_handle_free;
+
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( destination_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &destination_handle,
+		 NULL );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_clone function with an IO handle that is cloned by reference
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_clone_by_reference_with_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle     = NULL;
+	intptr_t *destination_io_handle      = NULL;
+	libbfio_handle_t *destination_handle = NULL;
+	libbfio_handle_t *handle             = NULL;
+	libcerror_error_t *error             = NULL;
+	int result                           = 0;
+
+	/* Initialize test
+	 */
+
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_CLONE_BY_REFERENCE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_clone(
+	          &destination_handle,
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	result = libbfio_handle_get_io_handle(
+	          destination_handle,
+	          &destination_io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "destination_io_handle == io_handle",
+	 (int) ( destination_io_handle == (intptr_t *) io_handle ),
+	 1 );
+
+	result = libbfio_handle_free(
+	          &destination_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "destination_handle",
+	 destination_handle );
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	result = bfio_test_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( destination_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &destination_handle,
+		 NULL );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		bfio_test_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_reopen function with an IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_reopen_with_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle = NULL;
+	libbfio_handle_t *handle         = NULL;
+	libcerror_error_t *error         = NULL;
+	off64_t offset                   = 0;
+	int access_flags                 = 0;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	offset = libbfio_handle_seek_offset(
+	          handle,
+	          16,
+	          SEEK_SET,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases, reopen with different access flags preserves the offset
+	 */
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_get_access_flags(
+	          handle,
+	          &access_flags,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "access_flags",
+	 access_flags,
+	 LIBBFIO_OPEN_WRITE );
+
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "io_handle->offset",
+	 io_handle->offset,
+	 (int64_t) 16 );
+
+	result = libbfio_handle_get_offset(
+	          handle,
+	          &offset,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 16 );
+
+	/* Test error cases
+	 */
+	/* Test libbfio_handle_reopen with the close function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_reopen with the open function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_OPEN;
+
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_reopen with the seek offset function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_SEEK_OFFSET;
+
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_READ_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test reopen of an open on demand handle, which does not open the IO handle
+	 */
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_set_open_on_demand(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_reopen(
+	          handle,
+	          LIBBFIO_OPEN_READ_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_open and libbfio_handle_close functions with an IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_open_close_with_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle = NULL;
+	libbfio_handle_t *handle         = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	/* Test libbfio_handle_open with pthread_rwlock_unlock failing on a closed handle
+	 */
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_BFIO_TEST_RWLOCK_HOOK )
+
+	/* Test libbfio_handle_close with pthread_rwlock_unlock failing on an open handle
+	 */
+	bfio_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+
+	result = libbfio_handle_close(
+	          handle,
+	          &error );
+
+	if( bfio_test_pthread_rwlock_unlock_attempts_before_fail != -1 )
+	{
+		bfio_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_BFIO_TEST_RWLOCK_HOOK ) */
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_close of an open on demand handle with errors
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_set_open_on_demand(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_handle_close(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	( (libbfio_internal_handle_t *) handle )->is_open = NULL;
+
+	result = libbfio_handle_close(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libbfio_internal_handle_t *) handle )->is_open = (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_is_open;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_read_buffer and libbfio_handle_write_buffer functions with an IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_read_write_with_io_handle(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	bfio_test_io_handle_t *io_handle = NULL;
+	libbfio_handle_t *handle         = NULL;
+	libcerror_error_t *error         = NULL;
+	off64_t offset                   = 0;
+	ssize_t read_count               = 0;
+	ssize_t write_count              = 0;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_set_open_on_demand(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_close(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases, the IO handle is opened, seeked to the current offset and closed for every read
+	 */
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_is_open(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 io_handle->offset,
+	 (int64_t) 32 );
+
+	result = libbfio_handle_is_open(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_get_offset(
+	          handle,
+	          &offset,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 32 );
+
+	/* Test error cases
+	 */
+	/* Test libbfio_handle_read_buffer with the is open function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_read_buffer with the open function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_OPEN;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_read_buffer with the seek offset function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_SEEK_OFFSET;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_read_buffer with the read function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_READ;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_read_buffer with the close function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_CLOSE;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	io_handle->is_open = 0;
+
+	/* Test libbfio_handle_read_buffer without a is open function
+	 */
+	( (libbfio_internal_handle_t *) handle )->is_open = NULL;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libbfio_internal_handle_t *) handle )->is_open = (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_is_open;
+
+	io_handle->is_open = 0;
+
+	/* Test libbfio_handle_read_buffer without a open function
+	 */
+	( (libbfio_internal_handle_t *) handle )->open = NULL;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libbfio_internal_handle_t *) handle )->open = (int (*)(intptr_t *, int, libcerror_error_t **)) bfio_test_io_handle_open;
+
+	io_handle->is_open = 0;
+
+	/* Test libbfio_handle_read_buffer without a seek offset function
+	 */
+	( (libbfio_internal_handle_t *) handle )->seek_offset = NULL;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libbfio_internal_handle_t *) handle )->seek_offset = (off64_t (*)(intptr_t *, off64_t, int, libcerror_error_t **)) bfio_test_io_handle_seek_offset;
+
+	io_handle->is_open = 0;
+
+	/* Test libbfio_handle_read_buffer without a close function
+	 */
+	( (libbfio_internal_handle_t *) handle )->close = NULL;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libbfio_internal_handle_t *) handle )->close = (int (*)(intptr_t *, libcerror_error_t **)) bfio_test_io_handle_close;
+
+	io_handle->is_open = 0;
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_write_buffer with the write function of the IO handle failing
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_WRITE,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_WRITE;
+
+	write_count = libbfio_handle_write_buffer(
+	               handle,
+	               buffer,
+	               16,
+	               &error );
+
+	BFIO_TEST_ASSERT_EQUAL_SSIZE(
+	 "write_count",
+	 write_count,
+	 (ssize_t) -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	result = libbfio_handle_get_offset(
+	          handle,
+	          &offset,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) 0 );
+
+	/* Test libbfio_handle_set_open_on_demand on a handle that is opened for writing
+	 */
+	result = libbfio_handle_set_open_on_demand(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+#if defined( HAVE_BFIO_TEST_MEMORY )
+
+	/* Test libbfio_handle_read_buffer with malloc failing while tracking the offsets read
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	result = libbfio_handle_open(
+	          handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_handle_set_track_offsets_read(
+	          handle,
+	          1,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	bfio_test_malloc_attempts_before_fail = 0;
+
+	read_count = libbfio_handle_read_buffer(
+	              handle,
+	              buffer,
+	              16,
+	              &error );
+
+	if( bfio_test_malloc_attempts_before_fail != -1 )
+	{
+		bfio_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		BFIO_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		BFIO_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+#endif /* defined( HAVE_BFIO_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libbfio_handle_exists, libbfio_handle_is_open and libbfio_handle_get_size functions with a failing IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int bfio_test_handle_get_values_with_io_handle(
+     void )
+{
+	bfio_test_io_handle_t *io_handle = NULL;
+	libbfio_handle_t *handle         = NULL;
+	libcerror_error_t *error         = NULL;
+	size64_t size                    = 0;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	result = bfio_test_io_handle_create_handle(
+	          &handle,
+	          &io_handle,
+	          LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "handle",
+	 handle );
+
+	/* Test libbfio_handle_exists with the exists function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_EXISTS;
+
+	result = libbfio_handle_exists(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_is_open with the is open function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_IS_OPEN;
+
+	result = libbfio_handle_is_open(
+	          handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_get_size with the get size function of the IO handle failing
+	 */
+	io_handle->fail_flags = BFIO_TEST_IO_HANDLE_FAIL_GET_SIZE;
+
+	result = libbfio_handle_get_size(
+	          handle,
+	          &size,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->fail_flags = 0;
+
+	/* Test libbfio_handle_get_size without a get size function
+	 */
+	( (libbfio_internal_handle_t *) handle )->get_size = NULL;
+
+	result = libbfio_handle_get_size(
+	          handle,
+	          &size,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	BFIO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_handle_free(
+	          &handle,
+	          &error );
+
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "handle",
+	 handle );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libbfio_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -5981,6 +8202,38 @@ int main(
 	BFIO_TEST_RUN(
 	 "libbfio_handle_set_track_offsets_read",
 	 bfio_test_handle_set_track_offsets_read );
+
+#if defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT )
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_free",
+	 bfio_test_handle_free_with_failing_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_clone",
+	 bfio_test_handle_clone_with_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_clone",
+	 bfio_test_handle_clone_by_reference_with_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_reopen",
+	 bfio_test_handle_reopen_with_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_open",
+	 bfio_test_handle_open_close_with_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_read_buffer",
+	 bfio_test_handle_read_write_with_io_handle );
+
+	BFIO_TEST_RUN(
+	 "libbfio_handle_get_size",
+	 bfio_test_handle_get_values_with_io_handle );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBBFIO_DLL_IMPORT ) */
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	if( source != NULL )
