@@ -798,6 +798,12 @@ int libbfio_internal_pool_append_handle_to_last_used_list(
 			/* Make sure the truncate flag is removed from the handle
 			 */
 			internal_handle->access_flags &= ~( LIBBFIO_ACCESS_FLAG_TRUNCATE );
+
+			if( (libbfio_handle_t *) internal_handle == internal_pool->current_handle )
+			{
+				internal_pool->current_entry  = -1;
+				internal_pool->current_handle = NULL;
+			}
 		}
 	}
 	internal_handle = (libbfio_internal_handle_t *) handle;
@@ -1073,6 +1079,8 @@ int libbfio_internal_pool_remove_handle_from_last_used_list(
 		internal_handle = (libbfio_internal_handle_t *) handle;
 
 		internal_handle->pool_last_used_list_element = NULL;
+
+		internal_pool->number_of_open_handles--;
 
 		if( libcdata_list_element_free(
 		     &last_used_list_element,
@@ -2159,6 +2167,12 @@ int libbfio_pool_set_maximum_number_of_open_handles(
 		 */
 		internal_handle->access_flags &= ~( LIBBFIO_ACCESS_FLAG_TRUNCATE );
 
+		if( (libbfio_handle_t *) internal_handle == internal_pool->current_handle )
+		{
+			internal_pool->current_entry  = -1;
+			internal_pool->current_handle = NULL;
+		}
+
 		if( libcdata_list_element_free(
 		     &safe_last_used_list_element,
 		     NULL,
@@ -2577,6 +2591,8 @@ int libbfio_internal_pool_close(
 		safe_last_used_list_element = last_used_list_element;
 
 		internal_handle->pool_last_used_list_element = NULL;
+
+		internal_pool->number_of_open_handles--;
 
 		if( libcdata_list_element_free(
 		     &safe_last_used_list_element,
