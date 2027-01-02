@@ -3490,6 +3490,19 @@ int bfio_test_file_io_handle_exists_error(
 	          file_io_handle,
 	          &error );
 
+#if defined( __MINGW32__ )
+	/* The Windows stat function sets errno to ENOENT instead of ENOTDIR
+	 */
+	BFIO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	BFIO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#else
 	BFIO_TEST_ASSERT_EQUAL_INT(
 	 "result",
 	 result,
@@ -3501,6 +3514,8 @@ int bfio_test_file_io_handle_exists_error(
 
 	libcerror_error_free(
 	 &error );
+
+#endif /* defined( __MINGW32__ ) */
 
 	/* Clean up
 	 */
