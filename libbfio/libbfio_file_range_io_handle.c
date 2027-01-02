@@ -759,6 +759,17 @@ ssize_t libbfio_file_range_io_handle_read_buffer(
 
 		return( -1 );
 	}
+	if( size > (size_t) SSIZE_MAX )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_EXCEEDS_MAXIMUM,
+		 "%s: invalid size value exceeds maximum.",
+		 function );
+
+		return( -1 );
+	}
 	file_offset = libbfio_file_io_handle_seek_offset(
 	               file_range_io_handle->file_io_handle,
 	               0,
@@ -789,13 +800,17 @@ ssize_t libbfio_file_range_io_handle_read_buffer(
 	}
 	if( file_range_io_handle->range_size != 0 )
 	{
+		/* The range size is relative to the range offset
+		 */
+		file_offset -= file_range_io_handle->range_offset;
+
 		if( (size64_t) file_offset >= file_range_io_handle->range_size )
 		{
 			return( 0 );
 		}
-		if( (size64_t) ( file_offset + size ) >= file_range_io_handle->range_size )
+		if( (size64_t) size > ( file_range_io_handle->range_size - file_offset ) )
 		{
-			size = (size_t) ( file_range_io_handle->range_offset - file_offset );
+			size = (size_t) ( file_range_io_handle->range_size - file_offset );
 		}
 	}
 	read_count = libbfio_file_io_handle_read_buffer(
@@ -842,6 +857,17 @@ ssize_t libbfio_file_range_io_handle_write_buffer(
 
 		return( -1 );
 	}
+	if( size > (size_t) SSIZE_MAX )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_EXCEEDS_MAXIMUM,
+		 "%s: invalid size value exceeds maximum.",
+		 function );
+
+		return( -1 );
+	}
 	file_offset = libbfio_file_io_handle_seek_offset(
 	               file_range_io_handle->file_io_handle,
 	               0,
@@ -872,13 +898,17 @@ ssize_t libbfio_file_range_io_handle_write_buffer(
 	}
 	if( file_range_io_handle->range_size != 0 )
 	{
+		/* The range size is relative to the range offset
+		 */
+		file_offset -= file_range_io_handle->range_offset;
+
 		if( (size64_t) file_offset >= file_range_io_handle->range_size )
 		{
 			return( 0 );
 		}
-		if( (size64_t) ( file_offset + size ) >= file_range_io_handle->range_size )
+		if( (size64_t) size > ( file_range_io_handle->range_size - file_offset ) )
 		{
-			size = (size_t) ( file_range_io_handle->range_offset - file_offset );
+			size = (size_t) ( file_range_io_handle->range_size - file_offset );
 		}
 	}
 	write_count = libbfio_file_io_handle_write_buffer(
@@ -964,7 +994,7 @@ off64_t libbfio_file_range_io_handle_seek_offset(
 	{
 		if( file_range_io_handle->range_size != 0 )
 		{
-			offset += file_range_io_handle->range_size;
+			offset += file_range_io_handle->range_offset + file_range_io_handle->range_size;
 			whence  = SEEK_SET;
 		}
 	}
